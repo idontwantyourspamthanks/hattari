@@ -510,6 +510,7 @@ bool bUseHighRes;                               /* Use hi-res (ie Mono monitor) 
 int VerticalOverscan;				/* V_OVERSCAN_xxxx for current display frame */
 int nScreenRefreshRate = VIDEO_50HZ;		/* 50 or 60 Hz in color, 71 Hz in mono */
 uint32_t VideoBase;				/* Base address in ST Ram for screen (read on each VBL) */
+static uint32_t TTVideoBase;			/* Screen base latched at VBL start for TT frame rendering */
 
 int nVBLs;					/* VBL Counter */
 int nHBL;					/* HBL line */
@@ -793,6 +794,7 @@ void Video_MemorySnapShot_Capture(bool bSave)
 	{
 		MemorySnapShot_Store(&addr, sizeof(addr));
 		pVideoRaster = &STRam[VideoBase & Video_GetAddrMask()];
+		TTVideoBase = VideoBase;
 	}
 	MemorySnapShot_Store(&LineWidth, sizeof(LineWidth));
 	MemorySnapShot_Store(&HWScrollCount, sizeof(HWScrollCount));
@@ -823,6 +825,7 @@ void Video_Reset(void)
 	nVBLs = 0;
 	/* Reset addresses */
 	VideoBase = 0L;
+	TTVideoBase = 0L;
 
 	/* Reset shifter's state variables */
 	ShifterFrame.Freq = -1;
@@ -4667,7 +4670,10 @@ static void Video_ClearOnVBL(void)
         if (Config_IsMachineFalcon() && !bUseVDIRes)
 		VIDEL_RestartVideoCounter();
 	else
+	{
 		Video_RestartVideoCounter();
+		TTVideoBase = VideoBase;
+	}
 
 	pSTScreen = pFrameBuffer->pSTScreen;
 
@@ -4871,7 +4877,7 @@ bool Video_RenderTTScreen(void)
 		nPrevTTSpecialVideoMode = TTSpecialVideoMode;
 	}
 
-	return ConvGen_Draw(VideoBase, width, height, bpp, width * bpp / 16,
+	return ConvGen_Draw(TTVideoBase, width, height, bpp, width * bpp / 16,
 	                    0, 0, 0, 0);
 }
 
